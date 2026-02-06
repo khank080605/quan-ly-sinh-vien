@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý Sinh Viên</title>
+    <style>
+        /* CSS đơn giản để làm đẹp giao diện */
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 20px auto; padding: 0 20px; }
+        h1, h2 { text-align: center; color: #333; }
+        
+        .form-container { background: #f9f9f9; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        
+        button { background-color: #4CAF50; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; width: 100%; font-size: 16px; }
+        button:hover { background-color: #45a049; }
+        button.cancel-btn { background-color: #f44336; margin-top: 10px; display: none; } /* Mặc định ẩn nút hủy */
+
+        table { width: 100%; border-collapse: collapse; margin-top: 30px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #007bff; color: white; }
+        tr:nth-child(even) { background-color: #f2f2f2; }
+
+        .action-btn { padding: 5px 10px; margin-right: 5px; cursor: pointer; border: none; border-radius: 3px; font-size: 14px; width: auto; }
+        .edit-btn { background-color: #ff9800; color: white; }
+        .delete-btn { background-color: #f44336; color: white; }
+    </style>
+</head>
+<body>
+
+    <h1>Hệ Thống Quản Lý Sinh Viên</h1>
+
+    <div class="form-container">
+        <h2 id="form-title">Nhập thông tin sinh viên</h2>
+        <div class="form-group">
+            <label for="id">Mã Sinh Viên (ID):</label>
+            <input type="text" id="id" placeholder="Nhập mã SV (VD: SV001)">
+        </div>
+        <div class="form-group">
+            <label for="name">Họ và Tên:</label>
+            <input type="text" id="name" placeholder="Nhập họ tên">
+        </div>
+        <div class="form-group">
+            <label for="dob">Ngày sinh:</label>
+            <input type="date" id="dob">
+        </div>
+        <div class="form-group">
+            <label for="classRoom">Lớp học:</label>
+            <input type="text" id="classRoom" placeholder="VD: CNTT K15">
+        </div>
+        <div class="form-group">
+            <label for="gpa">Điểm GPA:</label>
+            <input type="number" id="gpa" step="0.1" min="0" max="10" placeholder="VD: 8.5">
+        </div>
+
+        <button onclick="handleFormSubmit()" id="submit-btn">Thêm Sinh Viên</button>
+        <button onclick="resetForm()" class="cancel-btn" id="cancel-btn">Hủy Cập Nhật</button>
+    </div>
+
+    <h2>Danh sách sinh viên</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Mã SV</th>
+                <th>Họ Tên</th>
+                <th>Ngày Sinh</th>
+                <th>Lớp</th>
+                <th>GPA</th>
+                <th>Hành động</th>
+            </tr>
+        </thead>
+        <tbody id="student-list">
+            </tbody>
+    </table>
+
+    <script>
+        // 1. Định nghĩa Class Student (Yêu cầu đề bài)
+        class Student {
+            constructor(id, name, dob, classRoom, gpa) {
+                this.id = id;
+                this.name = name;
+                this.dob = dob;
+                this.classRoom = classRoom;
+                this.gpa = gpa;
+            }
+
+            // Phương thức cập nhật thông tin (Yêu cầu đề bài)
+            updateDetails(name, dob, classRoom, gpa) {
+                this.name = name;
+                this.dob = dob;
+                this.classRoom = classRoom;
+                this.gpa = gpa;
+            }
+        }
+
+        // 2. Khởi tạo danh sách sinh viên
+        let students = [];
+        let isEditing = false; // Biến cờ để kiểm tra đang Thêm hay Sửa
+
+        // 3. Hàm xử lý khi nhấn nút Submit (Thêm hoặc Cập nhật)
+        function handleFormSubmit() {
+            // Lấy giá trị từ các ô input
+            const id = document.getElementById('id').value.trim();
+            const name = document.getElementById('name').value.trim();
+            const dob = document.getElementById('dob').value;
+            const classRoom = document.getElementById('classRoom').value.trim();
+            const gpa = document.getElementById('gpa').value;
+
+            // Validate đơn giản (không được để trống)
+            if (!id || !name || !dob || !classRoom || !gpa) {
+                alert("Vui lòng nhập đầy đủ thông tin!");
+                return;
+            }
+
+            if (isEditing) {
+                // --- UPDATE ---
+                // Tìm sinh viên trong mảng dựa vào ID (ID input bị khóa khi sửa nên lấy trực tiếp)
+                const studentToUpdate = students.find(s => s.id === id);
+                if (studentToUpdate) {
+                    // Gọi phương thức update của đối tượng Student
+                    studentToUpdate.updateDetails(name, dob, classRoom, gpa);
+                    alert("Cập nhật thành công!");
+                }
+                resetForm(); // Quay về trạng thái thêm mới
+            } else {
+                // --- ADD NEW ---
+                // Kiểm tra trùng ID
+                if (students.some(s => s.id === id)) {
+                    alert("Mã sinh viên này đã tồn tại!");
+                    return;
+                }
+                // Tạo đối tượng mới và thêm vào mảng
+                const newStudent = new Student(id, name, dob, classRoom, gpa);
+                students.push(newStudent);
+            }
+
+            renderTable(); // Vẽ lại bảng
+            if (!isEditing) clearInputs(); // Xóa trắng form nếu là thêm mới
+        }
+
+        // 4. Hàm hiển thị dữ liệu ra bảng (Render)
+        function renderTable() {
+            const tbody = document.getElementById('student-list');
+            tbody.innerHTML = ''; // Xóa nội dung cũ
+
+            students.forEach((student) => {
+                const row = `
+                    <tr>
+                        <td>${student.id}</td>
+                        <td>${student.name}</td>
+                        <td>${formatDate(student.dob)}</td>
+                        <td>${student.classRoom}</td>
+                        <td>${student.gpa}</td>
+                        <td>
+                            <button class="action-btn edit-btn" onclick="startEdit('${student.id}')">Sửa</button>
+                            <button class="action-btn delete-btn" onclick="deleteStudent('${student.id}')">Xóa</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+        }
+
+        // 5. Hàm chuẩn bị Sửa (Đẩy dữ liệu lên form)
+        function startEdit(studentId) {
+            const student = students.find(s => s.id === studentId);
+            if (!student) return;
+
+            // Điền thông tin vào form
+            document.getElementById('id').value = student.id;
+            document.getElementById('id').disabled = true; // Không cho sửa ID
+            document.getElementById('name').value = student.name;
+            document.getElementById('dob').value = student.dob;
+            document.getElementById('classRoom').value = student.classRoom;
+            document.getElementById('gpa').value = student.gpa;
+
+            // Đổi trạng thái giao diện sang "Cập nhật"
+            isEditing = true;
+            document.getElementById('submit-btn').innerText = "Cập nhật Sinh Viên";
+            document.getElementById('submit-btn').style.backgroundColor = "#ff9800";
+            document.getElementById('form-title').innerText = "Cập nhật thông tin";
+            document.getElementById('cancel-btn').style.display = "block";
+        }
+
+        // 6. Hàm hủy chế độ Sửa / Reset form
+        function resetForm() {
+            isEditing = false;
+            document.getElementById('id').disabled = false;
+            document.getElementById('submit-btn').innerText = "Thêm Sinh Viên";
+            document.getElementById('submit-btn').style.backgroundColor = "#4CAF50";
+            document.getElementById('form-title').innerText = "Nhập thông tin sinh viên";
+            document.getElementById('cancel-btn').style.display = "none";
+            clearInputs();
+        }
+
+        // 7. Hàm xóa sinh viên
+        function deleteStudent(studentId) {
+            if (confirm("Bạn có chắc muốn xóa sinh viên này?")) {
+                students = students.filter(s => s.id !== studentId);
+                renderTable();
+            }
+        }
+
+        // Tiện ích: Xóa trắng các ô input
+        function clearInputs() {
+            document.getElementById('id').value = '';
+            document.getElementById('name').value = '';
+            document.getElementById('dob').value = '';
+            document.getElementById('classRoom').value = '';
+            document.getElementById('gpa').value = '';
+        }
+
+        // Tiện ích: Format ngày tháng cho đẹp (dd/mm/yyyy)
+        function formatDate(dateString) {
+            const [year, month, day] = dateString.split('-');
+            return `${day}/${month}/${year}`;
+        }
+    </script>
+</body>
+</html>
